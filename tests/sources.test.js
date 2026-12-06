@@ -95,12 +95,18 @@ test('awesomeapi parse returns null for CoinNotExists', () => {
     assertEqual(awesomeapi.parse(404, fixture('awesomeapi-not-found.json'), pair('a', 'XXX', 'YYY')), null);
 });
 
+test('awesomeapi parse returns null for an answer about a different pair', () => {
+    assertEqual(awesomeapi.parse(200, fixture('awesomeapi-other-pair.json'), pair('a', 'USDT', 'BRL')), null);
+});
+
 test('awesomeapi parse throws on other answers', () => {
     const usdBrl = pair('a', 'USD', 'BRL');
     assertThrows(() => awesomeapi.parse(429, '{"status":429}', usdBrl), Error, '429');
     assertThrows(() => awesomeapi.parse(500, '', usdBrl), Error, '500');
     assertThrows(() => awesomeapi.parse(404, '{"code":"Other"}', usdBrl), Error, 'other 404');
-    assertThrows(() => awesomeapi.parse(200, fixture('awesomeapi-btc-brl.json'), usdBrl), Error, 'wrong key');
+    assertThrows(() => awesomeapi.parse(200, '[]', usdBrl), Error, 'array body');
+    assertThrows(() => awesomeapi.parse(200, '{"USDBRL":"5.7"}', usdBrl), Error, 'entry not an object');
+    assertThrows(() => awesomeapi.parse(200, '<html>', usdBrl), SyntaxError, 'not JSON');
 });
 
 test('yahoo symbols try the forex form first', () => {
