@@ -40,6 +40,12 @@ test('getSource returns fetchRates and rejects an unknown id', () => {
     assertThrows(() => getSource('nope'), Error);
 });
 
+test('getSource says which sources cover all pairs in one request', () => {
+    assertEqual(getSource('coinbase').batched, true);
+    assertEqual(getSource('awesomeapi').batched, false);
+    assertEqual(getSource('yahoo').batched, false);
+});
+
 test('parseRate accepts numbers and numeric strings', () => {
     assertEqual(parseRate('5.7034', 'x'), 5.7034);
     assertEqual(parseRate(46869.1, 'x'), 46869.1);
