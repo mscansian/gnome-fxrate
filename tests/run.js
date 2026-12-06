@@ -5,6 +5,7 @@ import {runTests} from './harness.js';
 
 import './display.test.js';
 import './pair.test.js';
+import './sources.test.js';
 
 const failures = await runTests();
 System.exit(failures > 0 ? 1 : 0);
