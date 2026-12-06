@@ -1,5 +1,4 @@
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 import St from 'gi://St';
 
@@ -16,20 +15,25 @@ const HTTP_TIMEOUT_SECONDS = 20;
 // Keys whose change can change which rate a pair needs.
 const FETCH_KEYS = new Set(['pairs', 'source', 'awesomeapi-api-key']);
 
-// Editing a pair in the settings window writes `pairs` on every keystroke,
-// so the refresh waits until the edits stop.
-const REFRESH_DELAY_MS = 1000;
-
 export default class FxRateExtension extends Extension {
     enable() {
+        // GNOME Shell does not call disable() after enable() throws, so a
+        // failed enable() must undo its own work.
+        try {
+            this._enable();
+        } catch (e) {
+            this.disable();
+            throw e;
+        }
+    }
+
+    _enable() {
         this._settings = this.getSettings();
         this._session = new Soup.Session({timeout: HTTP_TIMEOUT_SECONDS});
         this._buttons = [];
         // pairId -> {fetchKey, rate}. A rate is shown only while the pair
         // still has the fetch key it was fetched with.
         this._rates = new Map();
-        this._fetchKeys = new Map();
-        this._refreshDelayId = 0;
 
         this._refreshLoop = new RefreshLoop({
             session: this._session,
@@ -37,20 +41,21 @@ export default class FxRateExtension extends Extension {
             onRate: (pair, sourceId, rate) => this._setRate(pair, sourceId, rate),
         });
 
+        this._buildButtons();
+
         this._settingsChangedId = this._settings.connect('changed',
             (settings, key) => this._onSettingsChanged(key));
 
-        this._buildButtons();
         this._refreshLoop.restart();
     }
 
     disable() {
-        this._settings.disconnect(this._settingsChangedId);
-        if (this._refreshDelayId)
-            GLib.Source.remove(this._refreshDelayId);
-        this._refreshLoop.stop();
-        this._session.abort();
-        this._destroyButtons();
+        if (this._settingsChangedId)
+            this._settings.disconnect(this._settingsChangedId);
+        this._refreshLoop?.stop();
+        this._session?.abort();
+        if (this._buttons)
+            this._destroyButtons();
 
         this._settings = null;
         this._session = null;
@@ -59,7 +64,6 @@ export default class FxRateExtension extends Extension {
         this._rates = null;
         this._fetchKeys = null;
         this._settingsChangedId = 0;
-        this._refreshDelayId = 0;
     }
 
     _onSettingsChanged(key) {
@@ -67,31 +71,24 @@ export default class FxRateExtension extends Extension {
         if (key === 'pair-to-show')
             return;
 
+        if (key === 'refresh-interval')
+            this._refreshLoop.reschedule();
+
         const previousFetchKeys = this._fetchKeys;
         this._buildButtons();
 
-        if (key === 'refresh-interval') {
-            this._refreshLoop.reschedule();
-        } else if (FETCH_KEYS.has(key)) {
-            // Template and decimals edits reuse the rates already shown.
-            if (key !== 'pairs' || hasNewFetchKey(previousFetchKeys, this._fetchKeys))
-                this._scheduleRefresh();
-        }
-    }
-
-    _scheduleRefresh() {
-        this._refreshLoop.stop();
-        if (this._refreshDelayId)
-            GLib.Source.remove(this._refreshDelayId);
-        this._refreshDelayId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REFRESH_DELAY_MS, () => {
-            this._refreshDelayId = 0;
+        if (!FETCH_KEYS.has(key))
+            return;
+        // Template and decimals edits reuse the rates already shown.
+        if (key !== 'pairs' || hasNewFetchKey(previousFetchKeys, this._fetchKeys))
             this._refreshLoop.restart();
-            return GLib.SOURCE_REMOVE;
-        });
     }
 
     _buildButtons() {
         this._destroyButtons();
+        // Empty until the pairs are read, so after a failed build every pair
+        // counts as new and the next good settings change refetches.
+        this._fetchKeys = new Map();
 
         const globalSource = this._settings.get_string('source');
         const box = this._settings.get_string('panel-position');
