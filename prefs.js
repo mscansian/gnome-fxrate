@@ -173,7 +173,7 @@ class PairsEditor {
         }
         if (this._subpage)
             this._window.pop_subpage();
-        this._subpage = new PairPage(this._settings, pair, () => this._window.pop_subpage());
+        this._subpage = new PairPage(this._settings, pair);
         this._subpage.page.connect('hidden', page => {
             if (this._subpage?.page === page)
                 this._subpage = null;
@@ -259,7 +259,7 @@ class PairsEditor {
  * rates on every keystroke. The other fields are written on change.
  */
 class PairPage {
-    constructor(settings, pair, close) {
+    constructor(settings, pair) {
         this._settings = settings;
         this.pairId = pair.id;
         this._discarded = false;
@@ -321,11 +321,10 @@ class PairPage {
             start_icon_name: 'user-trash-symbolic',
         });
         deleteRow.add_css_class('destructive-action');
+        // PairsEditor closes this page when the pair leaves the settings.
         deleteRow.connect('activated', () => {
-            this._discarded = true;
             const pairs = readPairs(this._settings).filter(p => p.id !== this.pairId);
             writePairs(this._settings, pairs);
-            close();
         });
         deleteGroup.add(deleteRow);
 
