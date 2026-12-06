@@ -103,6 +103,7 @@ test('awesomeapi parse throws on other answers', () => {
     const usdBrl = pair('a', 'USD', 'BRL');
     assertThrows(() => awesomeapi.parse(429, '{"status":429}', usdBrl), Error, '429');
     assertThrows(() => awesomeapi.parse(500, '', usdBrl), Error, '500');
+    assertThrows(() => awesomeapi.parse(308, '', usdBrl), Error, 'redirect');
     assertThrows(() => awesomeapi.parse(404, '{"code":"Other"}', usdBrl), Error, 'other 404');
     assertThrows(() => awesomeapi.parse(200, '[]', usdBrl), Error, 'array body');
     assertThrows(() => awesomeapi.parse(200, '{"USDBRL":"5.7"}', usdBrl), Error, 'entry not an object');
