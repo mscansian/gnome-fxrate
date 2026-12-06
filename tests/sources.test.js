@@ -136,17 +136,68 @@ test('yahoo symbols try the forex form first', () => {
     assertDeepEqual(yahoo.symbols(pair('a', 'EUR', 'BRL')), ['EURBRL=X', 'EUR-BRL']);
 });
 
-test('yahoo parse reads regularMarketPrice', () => {
-    assertDeepEqual(yahoo.parse(200, fixture('yahoo-eurbrl.json')), {symbol: 'EURBRL=X', price: 6.1618});
-    assertDeepEqual(yahoo.parse(200, fixture('yahoo-btc-usd.json')), {symbol: 'BTC-USD', price: 46869.1});
+function yahooPrice(raw) {
+    return fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618', `"regularMarketPrice":${raw}`);
+}
+
+test('yahoo parse reads regularMarketPrice and the instrument', () => {
+    assertDeepEqual(yahoo.parse(200, fixture('yahoo-eurbrl.json')),
+        {symbol: 'EURBRL=X', name: 'EUR/BRL', type: 'CURRENCY', price: 6.1618});
+    assertDeepEqual(yahoo.parse(200, fixture('yahoo-btc-usd.json')),
+        {symbol: 'BTC-USD', name: 'Bitcoin USD', type: 'CRYPTOCURRENCY', price: 46869.1});
+    assertEqual(yahoo.parse(200, yahooPrice('"6.5"')).price, 6.5, 'numeric string');
 });
 
-test('yahoo parse returns a null price when the price is zero or missing', () => {
-    assertDeepEqual(yahoo.parse(200, fixture('yahoo-zero-price.json')), {symbol: 'XAU-USD', price: null});
+test('yahoo parse returns a null price when the price is missing or not positive', () => {
+    assertEqual(yahoo.parse(200, fixture('yahoo-zero-price.json')).price, null, 'XAU-USD');
     const missing = fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618,', '');
-    assertDeepEqual(yahoo.parse(200, missing), {symbol: 'EURBRL=X', price: null});
-    const negative = fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618', '"regularMarketPrice":-1');
-    assertDeepEqual(yahoo.parse(200, negative), {symbol: 'EURBRL=X', price: null});
+    assertEqual(yahoo.parse(200, missing).price, null, 'missing');
+    for (const raw of ['null', '-1', '0', '"0"'])
+        assertEqual(yahoo.parse(200, yahooPrice(raw)).price, null, raw);
+});
+
+/**
+ * Return a fake `request` for yahoo.fetchRate that answers each symbol with
+ * the fixture in `answers`, and records the symbols asked for.
+ */
+function fakeYahoo(answers) {
+    const asked = [];
+    const request = url => {
+        const symbol = decodeURIComponent(url.match(/\/chart\/([^?]+)/)[1]);
+        asked.push(symbol);
+        const name = answers[symbol];
+        if (name === undefined)
+            return Promise.resolve({status: 404, body: fixture('yahoo-not-found.json')});
+        return Promise.resolve({status: 200, body: fixture(name)});
+    };
+    return {asked, request};
+}
+
+test('yahoo fetchRate stops at the forex form when it is found', async () => {
+    const {asked, request} = fakeYahoo({'EURBRL=X': 'yahoo-eurbrl.json'});
+    assertEqual(await yahoo.fetchRate(pair('a', 'EUR', 'BRL'), request), 6.1618);
+    assertDeepEqual(asked, ['EURBRL=X']);
+});
+
+test('yahoo fetchRate moves to the crypto form when the forex form is not found', async () => {
+    const {asked, request} = fakeYahoo({'BTC-USD': 'yahoo-btc-usd.json'});
+    assertEqual(await yahoo.fetchRate(pair('a', 'BTC', 'USD'), request), 46869.1);
+    assertDeepEqual(asked, ['BTCUSD=X', 'BTC-USD']);
+});
+
+test('yahoo fetchRate stops at a found symbol without a price', async () => {
+    const {asked, request} = fakeYahoo({
+        'XAUUSD=X': 'yahoo-zero-price.json',
+        'XAU-USD': 'yahoo-btc-usd.json',
+    });
+    assertEqual(await yahoo.fetchRate(pair('a', 'XAU', 'USD'), request), null);
+    assertDeepEqual(asked, ['XAUUSD=X']);
+});
+
+test('yahoo fetchRate returns null when both forms are not found', async () => {
+    const {asked, request} = fakeYahoo({});
+    assertEqual(await yahoo.fetchRate(pair('a', 'FOO', 'BAR'), request), null);
+    assertDeepEqual(asked, ['FOOBAR=X', 'FOO-BAR']);
 });
 
 test('yahoo parse returns null for its not-found answer', () => {
