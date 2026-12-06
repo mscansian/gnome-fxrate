@@ -2,8 +2,8 @@
 
 A GNOME Shell 51 extension that shows currency exchange rates in the top bar,
 one item per currency pair (for example `EUR R$ 6.21`). Rates come from
-Coinbase, AwesomeAPI or Yahoo Finance. When there is no current rate, the item
-shows `--`.
+Coinbase, AwesomeAPI or Yahoo Finance. When there is no current rate, the value
+shows as `--` (for example `EUR $ --`).
 
 ## Install
 
