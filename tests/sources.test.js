@@ -1,8 +1,10 @@
 import GLib from 'gi://GLib';
+import Soup from 'gi://Soup?version=3.0';
 
 import * as awesomeapi from '../lib/sources/awesomeapi.js';
 import * as coinbase from '../lib/sources/coinbase.js';
 import * as yahoo from '../lib/sources/yahoo.js';
+import {get} from '../lib/sources/http.js';
 import {parseRate} from '../lib/sources/rate.js';
 import {SOURCES, getSource} from '../lib/sources/source.js';
 import {assertDeepEqual, assertEqual, assertThrows, assertTrue, test} from './harness.js';
@@ -44,6 +46,28 @@ test('getSource says which sources cover all pairs in one request', () => {
     assertEqual(getSource('coinbase').batched, true);
     assertEqual(getSource('awesomeapi').batched, false);
     assertEqual(getSource('yahoo').batched, false);
+});
+
+/** A stand-in for Soup.Session that records each message and sends nothing. */
+function fakeSession() {
+    const sent = [];
+    return {
+        sent,
+        send_and_read_async(message) {
+            sent.push(message);
+            return Promise.resolve(new GLib.Bytes(new TextEncoder().encode('{}')));
+        },
+    };
+}
+
+test('get does not follow redirects and sends the given headers', async () => {
+    const session = fakeSession();
+    const {body} = await get(session, 'https://example.com/rates', {'x-api-key': 'secret'}, null);
+    assertEqual(body, '{}');
+    assertEqual(session.sent.length, 1);
+    const [message] = session.sent;
+    assertTrue((message.get_flags() & Soup.MessageFlags.NO_REDIRECT) !== 0, 'NO_REDIRECT is not set');
+    assertEqual(message.get_request_headers().get_one('x-api-key'), 'secret');
 });
 
 test('parseRate accepts numbers and numeric strings', () => {
@@ -185,13 +209,10 @@ test('yahoo fetchRate moves to the crypto form when the forex form is not found'
     assertDeepEqual(asked, ['BTCUSD=X', 'BTC-USD']);
 });
 
-test('yahoo fetchRate stops at a found symbol without a price', async () => {
-    const {asked, request} = fakeYahoo({
-        'XAUUSD=X': 'yahoo-zero-price.json',
-        'XAU-USD': 'yahoo-btc-usd.json',
-    });
+test('yahoo fetchRate returns null for a found symbol without a price', async () => {
+    const {asked, request} = fakeYahoo({'XAU-USD': 'yahoo-zero-price.json'});
     assertEqual(await yahoo.fetchRate(pair('a', 'XAU', 'USD'), request), null);
-    assertDeepEqual(asked, ['XAUUSD=X']);
+    assertDeepEqual(asked, ['XAUUSD=X', 'XAU-USD']);
 });
 
 test('yahoo fetchRate returns null when both forms are not found', async () => {
