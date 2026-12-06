@@ -92,7 +92,15 @@ export default class FxRateExtension extends Extension {
 
         const globalSource = this._settings.get_string('source');
         const box = this._settings.get_string('panel-position');
-        const pairs = readPairs(this._settings);
+        let pairs;
+        try {
+            pairs = readPairs(this._settings);
+        } catch (e) {
+            // A rate kept from before the bad settings could be hours old
+            // by the time good settings come back.
+            this._rates.clear();
+            throw e;
+        }
 
         this._fetchKeys = new Map(pairs.map(pair =>
             [pair.id, fetchKey(pair, effectiveSource(pair, globalSource))]));
@@ -102,11 +110,9 @@ export default class FxRateExtension extends Extension {
         }
 
         pairs.forEach((pair, index) => {
+            const text = renderLabel(pair, this._rates.get(pair.id)?.rate ?? null);
             const button = new PanelMenu.Button(0.5, `${pair.base} ${pair.quote}`, true);
-            const label = new St.Label({
-                text: renderLabel(pair, this._rates.get(pair.id)?.rate ?? null),
-                y_align: Clutter.ActorAlign.CENTER,
-            });
+            const label = new St.Label({text, y_align: Clutter.ActorAlign.CENTER});
             button.add_child(label);
 
             const click = new Clutter.ClickGesture();
