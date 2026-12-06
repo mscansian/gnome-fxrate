@@ -351,15 +351,20 @@ class PairPage {
     save() {
         if (this._discarded)
             return;
-        for (const [row, field] of [[this._baseRow, 'base'], [this._quoteRow, 'quote']]) {
-            if (normalizeCode(row.text) === this._saved[field] || this._saveCode(row, field))
-                continue;
-            this.page.get_root()?.add_toast(new Adw.Toast({
-                title: `${row.title} was empty and was not saved`,
-            }));
-        }
+        if (normalizeCode(this._baseRow.text) !== this._saved.base)
+            this._toastIfNotSaved(this._baseRow, this._saveCode(this._baseRow, 'base'));
+        if (normalizeCode(this._quoteRow.text) !== this._saved.quote)
+            this._toastIfNotSaved(this._quoteRow, this._saveCode(this._quoteRow, 'quote'));
         if (this._templateRow.text !== this._saved.template)
-            this._saveTemplate();
+            this._toastIfNotSaved(this._templateRow, this._saveTemplate());
+    }
+
+    _toastIfNotSaved(row, saved) {
+        if (saved)
+            return;
+        this.page.get_root()?.add_toast(new Adw.Toast({
+            title: `${row.title} was empty and was not saved`,
+        }));
     }
 
     /** Stop writing: the pair no longer exists. */
@@ -393,9 +398,21 @@ class PairPage {
         return true;
     }
 
+    /**
+     * Write the template. Returns false, and writes nothing, if it is blank:
+     * a blank template hides the top bar item, and clicking that item is how
+     * the user opens this window.
+     */
     _saveTemplate() {
-        this._update({template: this._templateRow.text});
-        this._saved.template = this._templateRow.text;
+        const template = this._templateRow.text;
+        if (template.trim() === '') {
+            this._templateRow.add_css_class('error');
+            return false;
+        }
+        this._templateRow.remove_css_class('error');
+        this._update({template});
+        this._saved.template = template;
+        return true;
     }
 
     /** Merge `changes` into the stored pair. Writes only when a field differs. */
