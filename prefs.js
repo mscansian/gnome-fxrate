@@ -115,15 +115,21 @@ export default class FxRatePreferences extends ExtensionPreferences {
             sourcesPage.add(group);
         }
 
+        /** Show the pair in `pair-to-show`, if any. Returns whether there was one. */
         const showRequestedPair = () => {
             const id = settings.get_string('pair-to-show');
             if (id === '')
-                return;
+                return false;
             settings.set_string('pair-to-show', '');
             editor.show(id);
+            return true;
         };
         showRequestedPair();
-        handlerIds.push(settings.connect('changed::pair-to-show', showRequestedPair));
+        // The shell does not raise a settings window that is already open.
+        handlerIds.push(settings.connect('changed::pair-to-show', () => {
+            if (showRequestedPair())
+                window.present();
+        }));
 
         window.connect('close-request', () => {
             if (keyRow.text.trim() !== savedKey)
