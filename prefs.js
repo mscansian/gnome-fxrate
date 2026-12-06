@@ -164,13 +164,17 @@ class PairsEditor {
 
     /** Open the subpage of the pair with `id`, replacing any open subpage. */
     show(id) {
-        const pair = readPairs(this._settings).find(p => p.id === id);
-        if (!pair) {
+        const find = () => readPairs(this._settings).find(p => p.id === id);
+        if (!find()) {
             console.warn(`fxrate: no pair with id '${id}' to show`);
             return;
         }
+        // Popping saves the open page's unapplied text, so read the pair after.
         if (this._subpage)
             this._window.pop_subpage();
+        const pair = find();
+        if (!pair)
+            throw new Error(`Pair '${id}' left the settings while its page opened`);
         this._subpage = new PairPage(this._settings, pair);
         this._subpage.page.connect('hidden', page => {
             if (this._subpage?.page === page)
