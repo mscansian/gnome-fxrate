@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import {
     DEFAULT_DECIMALS,
     DEFAULT_TEMPLATE,
+    MAX_DECIMALS,
     effectiveSource,
     newPair,
     packPairs,
@@ -80,6 +81,20 @@ test('packPairs stores decimals as uint32', () => {
 test('packPairs rejects invalid decimals', () => {
     assertThrows(() => packPairs([{...EUR_USD, decimals: -1}]), RangeError);
     assertThrows(() => packPairs([{...EUR_USD, decimals: 1.5}]), RangeError);
+    assertThrows(() => packPairs([{...EUR_USD, decimals: MAX_DECIMALS + 1}]), RangeError);
+});
+
+test('packPairs accepts decimals from 0 to MAX_DECIMALS', () => {
+    for (const decimals of [0, MAX_DECIMALS]) {
+        const [pair] = unpackPairs(packPairs([{...EUR_USD, decimals}]));
+        assertEqual(pair.decimals, decimals);
+    }
+});
+
+test('unpackPairs rejects decimals above MAX_DECIMALS', () => {
+    const variant = packPairs([EUR_USD]).deepUnpack();
+    variant[0].decimals = GLib.Variant.new_uint32(MAX_DECIMALS + 1);
+    assertThrows(() => unpackPairs(new GLib.Variant('aa{sv}', variant)), RangeError);
 });
 
 test('unpackPairs rejects a pair with a missing field', () => {
