@@ -100,9 +100,11 @@ export default class FxRatePreferences extends ExtensionPreferences {
             text: settings.get_string('awesomeapi-api-key'),
             show_apply_button: true,
         });
+        let savedKey = keyRow.text;
         const saveKey = () => {
-            if (settings.get_string('awesomeapi-api-key') !== keyRow.text)
-                settings.set_string('awesomeapi-api-key', keyRow.text);
+            savedKey = keyRow.text.trim();
+            if (settings.get_string('awesomeapi-api-key') !== savedKey)
+                settings.set_string('awesomeapi-api-key', savedKey);
         };
         keyRow.connect('apply', saveKey);
         for (const {id, label} of SOURCES) {
@@ -126,7 +128,8 @@ export default class FxRatePreferences extends ExtensionPreferences {
         handlerIds.push(settings.connect('changed::pair-to-show', showRequestedPair));
 
         window.connect('close-request', () => {
-            saveKey();
+            if (keyRow.text.trim() !== savedKey)
+                saveKey();
             editor.close();
             for (const handlerId of handlerIds)
                 settings.disconnect(handlerId);
@@ -260,6 +263,10 @@ class PairPage {
         this._settings = settings;
         this.pairId = pair.id;
         this._discarded = false;
+        // Text field values as loaded or last saved. Closing the page writes
+        // only fields whose text differs, so it does not overwrite changes
+        // made outside this window.
+        this._saved = {base: pair.base, quote: pair.quote, template: pair.template};
 
         const preferences = new Adw.PreferencesPage();
 
@@ -335,9 +342,12 @@ class PairPage {
     save() {
         if (this._discarded)
             return;
-        this._saveCode(this._baseRow, 'base');
-        this._saveCode(this._quoteRow, 'quote');
-        this._saveTemplate();
+        if (normalizeCode(this._baseRow.text) !== this._saved.base)
+            this._saveCode(this._baseRow, 'base');
+        if (normalizeCode(this._quoteRow.text) !== this._saved.quote)
+            this._saveCode(this._quoteRow, 'quote');
+        if (this._templateRow.text !== this._saved.template)
+            this._saveTemplate();
     }
 
     /** Stop writing: the pair no longer exists. */
@@ -366,10 +376,12 @@ class PairPage {
             row.show_apply_button = true;
         }
         this._update({[field]: code});
+        this._saved[field] = code;
     }
 
     _saveTemplate() {
         this._update({template: this._templateRow.text});
+        this._saved.template = this._templateRow.text;
     }
 
     /** Merge `changes` into the stored pair. Writes only when a field differs. */
