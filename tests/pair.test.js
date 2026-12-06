@@ -91,6 +91,11 @@ test('packPairs accepts decimals from 0 to MAX_DECIMALS', () => {
     }
 });
 
+test('unpackPairs rejects a repeated pair id', () => {
+    const variant = packPairs([EUR_USD, {...EUR_USD, base: 'USD', quote: 'BRL'}]);
+    assertThrows(() => unpackPairs(variant), Error);
+});
+
 test('unpackPairs rejects decimals above MAX_DECIMALS', () => {
     const variant = packPairs([EUR_USD]).deepUnpack();
     variant[0].decimals = GLib.Variant.new_uint32(MAX_DECIMALS + 1);
