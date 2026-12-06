@@ -311,7 +311,15 @@ class PairPage {
             adjustment: new Gtk.Adjustment({lower: 0, upper: MAX_DECIMALS, step_increment: 1, page_increment: 1}),
             value: pair.decimals,
         });
-        decimalsRow.connect('notify::value', () => this._update({decimals: decimalsRow.value}));
+        decimalsRow.connect('notify::value', () => {
+            // Typed text can hold a fraction. Rounding the row sets the value
+            // again, and that notification does the write.
+            const decimals = Math.round(decimalsRow.value);
+            if (decimals !== decimalsRow.value)
+                decimalsRow.value = decimals;
+            else
+                this._update({decimals});
+        });
         display.add(decimalsRow);
 
         const deleteGroup = new Adw.PreferencesGroup();
