@@ -77,6 +77,14 @@ export default class FxRatePreferences extends ExtensionPreferences {
             subtitle: 'Minutes between refreshes',
             adjustment: new Gtk.Adjustment({lower: 5, upper: 1440, step_increment: 5, page_increment: 30}),
         });
+        // Typed text can hold a fraction, which the binding would store
+        // truncated. This handler runs before the binding's, so the binding
+        // stores the rounded value.
+        intervalRow.connect('notify::value', () => {
+            const minutes = Math.round(intervalRow.value);
+            if (minutes !== intervalRow.value)
+                intervalRow.value = minutes;
+        });
         settings.bind('refresh-interval', intervalRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         generalGroup.add(intervalRow);
 
