@@ -81,9 +81,31 @@ test('coinbase parse throws on a body without rates', () => {
     assertThrows(() => coinbase.parse('<html>', [pair('a', 'EUR', 'USD')]), SyntaxError);
 });
 
-test('coinbase parse throws on a rate that is not a positive number', () => {
-    const body = JSON.stringify({data: {currency: 'USD', rates: {USD: '1.0', EUR: '0'}}});
-    assertThrows(() => coinbase.parse(body, [pair('a', 'EUR', 'USD')]), RangeError);
+test('coinbase parse maps a pair with an unusable rate to null and keeps the others', () => {
+    const body = JSON.stringify({data: {currency: 'USD', rates: {
+        USD: '1.0', BRL: '5.7', ZERO: '0', NEG: '-2', WORD: 'abc', NUL: null,
+    }}});
+    const rates = coinbase.parse(body, [
+        pair('ok', 'USD', 'BRL'),
+        pair('zero-base', 'ZERO', 'USD'),
+        pair('zero-quote', 'USD', 'ZERO'),
+        pair('negatives', 'NEG', 'NEG'),
+        pair('word', 'WORD', 'USD'),
+        pair('null', 'USD', 'NUL'),
+    ]);
+    assertDeepEqual([...rates], [
+        ['ok', 5.7],
+        ['zero-base', null],
+        ['zero-quote', null],
+        ['negatives', null],
+        ['word', null],
+        ['null', null],
+    ]);
+});
+
+test('coinbase parse throws when data.rates is not an object', () => {
+    assertThrows(() => coinbase.parse('{"data":{"rates":"x"}}', [pair('a', 'EUR', 'USD')]), Error);
+    assertThrows(() => coinbase.parse('{"data":{"rates":[]}}', [pair('a', 'EUR', 'USD')]), Error);
 });
 
 test('awesomeapi parse reads bid', () => {
