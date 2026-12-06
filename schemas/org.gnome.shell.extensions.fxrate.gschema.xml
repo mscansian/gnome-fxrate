@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.fxrate" path="/org/gnome/shell/extensions/fxrate/">
+    <key name="source" type="s">
+      <choices>
+        <choice value="coinbase"/>
+        <choice value="awesomeapi"/>
+        <choice value="yahoo"/>
+      </choices>
+      <default>'coinbase'</default>
+      <summary>Data source</summary>
+      <description>Source used by pairs that do not set their own.</description>
+    </key>
+    <key name="refresh-interval" type="u">
+      <range min="5" max="1440"/>
+      <default>30</default>
+      <summary>Refresh interval</summary>
+      <description>Minutes between rate refreshes.</description>
+    </key>
+    <key name="panel-position" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'right'</default>
+      <summary>Position in the top bar</summary>
+    </key>
+    <key name="pairs" type="aa{sv}">
+      <default>[{'id': &lt;'default'&gt;, 'base': &lt;'EUR'&gt;, 'quote': &lt;'USD'&gt;, 'source': &lt;''&gt;, 'template': &lt;'{base} {quote_symbol} {value}'&gt;, 'decimals': &lt;uint32 2&gt;}]</default>
+      <summary>Currency pairs</summary>
+      <description>Pairs shown in the top bar, in order. Each pair has the fields id, base, quote, source, template and decimals. An empty source means the global source.</description>
+    </key>
+    <key name="awesomeapi-api-key" type="s">
+      <default>''</default>
+      <summary>AwesomeAPI API key</summary>
+      <description>Optional. Stored in plain text.</description>
+    </key>
+    <key name="pair-to-show" type="s">
+      <default>''</default>
+      <summary>Pair to show in the settings window</summary>
+      <description>Id of the pair whose settings the settings window opens next. The settings window resets it to an empty string.</description>
+    </key>
+  </schema>
+</schemalist>

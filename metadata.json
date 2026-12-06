@@ -1,0 +1,8 @@
+{
+    "uuid": "fxrate@mscansian.github.io",
+    "name": "FX Rate",
+    "description": "Shows currency exchange rates in the top bar.",
+    "shell-version": ["51"],
+    "url": "https://github.com/mscansian/gnome-fxrate",
+    "settings-schema": "org.gnome.shell.extensions.fxrate"
+}
