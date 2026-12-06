@@ -91,9 +91,26 @@ test('packPairs accepts decimals from 0 to MAX_DECIMALS', () => {
     }
 });
 
+/** Assert that `fn` throws an Error whose message contains `text`. */
+function assertThrowsMessage(fn, text) {
+    assertThrows(() => {
+        try {
+            fn();
+        } catch (e) {
+            assertTrue(e.message.includes(text), `expected '${text}' in '${e.message}'`);
+            throw e;
+        }
+    }, Error);
+}
+
 test('unpackPairs rejects a repeated pair id', () => {
-    const variant = packPairs([EUR_USD, {...EUR_USD, base: 'USD', quote: 'BRL'}]);
-    assertThrows(() => unpackPairs(variant), Error);
+    const dict = packPairs([EUR_USD]).get_child_value(0).deepUnpack();
+    const variant = new GLib.Variant('aa{sv}', [dict, {...dict, base: GLib.Variant.new_string('USD')}]);
+    assertThrowsMessage(() => unpackPairs(variant), "repeats the id 'default'");
+});
+
+test('packPairs rejects a repeated pair id', () => {
+    assertThrowsMessage(() => packPairs([EUR_USD, {...EUR_USD, quote: 'BRL'}]), "repeats the id 'default'");
 });
 
 test('unpackPairs rejects decimals above MAX_DECIMALS', () => {
