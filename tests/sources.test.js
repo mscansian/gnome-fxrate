@@ -102,8 +102,16 @@ test('yahoo symbols try the forex form first', () => {
 });
 
 test('yahoo parse reads regularMarketPrice', () => {
-    assertEqual(yahoo.parse(200, fixture('yahoo-eurbrl.json')), 6.1618);
-    assertEqual(yahoo.parse(200, fixture('yahoo-btc-usd.json')), 46869.1);
+    assertDeepEqual(yahoo.parse(200, fixture('yahoo-eurbrl.json')), {symbol: 'EURBRL=X', price: 6.1618});
+    assertDeepEqual(yahoo.parse(200, fixture('yahoo-btc-usd.json')), {symbol: 'BTC-USD', price: 46869.1});
+});
+
+test('yahoo parse returns a null price when the price is zero or missing', () => {
+    assertDeepEqual(yahoo.parse(200, fixture('yahoo-zero-price.json')), {symbol: 'XAU-USD', price: null});
+    const missing = fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618,', '');
+    assertDeepEqual(yahoo.parse(200, missing), {symbol: 'EURBRL=X', price: null});
+    const negative = fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618', '"regularMarketPrice":-1');
+    assertDeepEqual(yahoo.parse(200, negative), {symbol: 'EURBRL=X', price: null});
 });
 
 test('yahoo parse returns null for its not-found answer', () => {
@@ -114,6 +122,7 @@ test('yahoo parse throws on other answers', () => {
     assertThrows(() => yahoo.parse(429, 'Too Many Requests'), Error, '429');
     assertThrows(() => yahoo.parse(404, '{"chart":{"result":null,"error":null}}'), Error, 'other 404');
     assertThrows(() => yahoo.parse(200, '{"chart":{"result":[],"error":null}}'), Error, 'no result');
-    const zero = fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618', '"regularMarketPrice":0');
-    assertThrows(() => yahoo.parse(200, zero), RangeError, 'zero price');
+    assertThrows(() => yahoo.parse(200, '<html>'), SyntaxError, 'not JSON');
+    const text = fixture('yahoo-eurbrl.json').replace('"regularMarketPrice":6.1618', '"regularMarketPrice":"abc"');
+    assertThrows(() => yahoo.parse(200, text), RangeError, 'price is text');
 });
