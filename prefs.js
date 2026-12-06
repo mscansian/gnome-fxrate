@@ -341,10 +341,13 @@ class PairPage {
     save() {
         if (this._discarded)
             return;
-        if (normalizeCode(this._baseRow.text) !== this._saved.base)
-            this._saveCode(this._baseRow, 'base');
-        if (normalizeCode(this._quoteRow.text) !== this._saved.quote)
-            this._saveCode(this._quoteRow, 'quote');
+        for (const [row, field] of [[this._baseRow, 'base'], [this._quoteRow, 'quote']]) {
+            if (normalizeCode(row.text) === this._saved[field] || this._saveCode(row, field))
+                continue;
+            this.page.get_root()?.add_toast(new Adw.Toast({
+                title: `${row.title} was empty and was not saved`,
+            }));
+        }
         if (this._templateRow.text !== this._saved.template)
             this._saveTemplate();
     }
@@ -360,11 +363,12 @@ class PairPage {
         return row;
     }
 
+    /** Write the code in `row`. Returns false, and writes nothing, if it is empty. */
     _saveCode(row, field) {
         const code = normalizeCode(row.text);
         if (code === '') {
             row.add_css_class('error');
-            return;
+            return false;
         }
         row.remove_css_class('error');
         if (row.text !== code) {
@@ -376,6 +380,7 @@ class PairPage {
         }
         this._update({[field]: code});
         this._saved[field] = code;
+        return true;
     }
 
     _saveTemplate() {
