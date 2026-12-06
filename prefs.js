@@ -6,7 +6,7 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {newPair, readPairs, writePairs} from './lib/pair.js';
+import {MAX_DECIMALS, newPair, readPairs, writePairs} from './lib/pair.js';
 import {SOURCES} from './lib/sources/source.js';
 
 const POSITIONS = [
@@ -14,8 +14,6 @@ const POSITIONS = [
     {id: 'center', label: 'Center'},
     {id: 'right', label: 'Right'},
 ];
-
-const MAX_DECIMALS = 10;
 
 /** Return a currency code as stored: trimmed and uppercase. */
 function normalizeCode(text) {
